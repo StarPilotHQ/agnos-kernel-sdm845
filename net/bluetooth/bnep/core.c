@@ -403,6 +403,10 @@ static int bnep_rx_frame(struct bnep_session *s, struct sk_buff *skb)
 	dev->stats.rx_packets++;
 	nskb->ip_summed = CHECKSUM_NONE;
 	nskb->protocol  = eth_type_trans(nskb, dev);
+	/* a group-bit adapter address makes frames to us look multicast */
+	if (nskb->pkt_type == PACKET_MULTICAST &&
+	    ether_addr_equal(eth_hdr(nskb)->h_dest, dev->dev_addr))
+		nskb->pkt_type = PACKET_HOST;
 	netif_rx_ni(nskb);
 	return 0;
 
