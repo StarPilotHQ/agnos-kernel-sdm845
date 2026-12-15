@@ -450,7 +450,7 @@ static void sde_encoder_phys_wb_setup_cdp(struct sde_encoder_phys *phys_enc)
 
 }
 
-static void _sde_enc_phys_wb_detect_cwb(struct sde_encoder_phys *phys_enc,
+static int _sde_enc_phys_wb_detect_cwb(struct sde_encoder_phys *phys_enc,
 		struct drm_crtc_state *crtc_state)
 {
 	struct drm_connector *conn;
@@ -463,12 +463,15 @@ static void _sde_enc_phys_wb_detect_cwb(struct sde_encoder_phys *phys_enc,
 
 	/* Check if WB has CWB support */
 	if (!(wb_cfg->features & BIT(SDE_WB_HAS_CWB)))
-		return;
+		return 0;
 
 	/* Count the number of connectors on the given crtc */
 	drm_for_each_connector(conn, crtc_state->crtc->dev) {
 		conn_state =
 			drm_atomic_get_connector_state(crtc_state->state, conn);
+		if (IS_ERR(conn_state))
+			return PTR_ERR(conn_state);
+
 		if ((conn->state && conn->state->crtc == crtc_state->crtc) ||
 				(conn_state &&
 				 conn_state->crtc == crtc_state->crtc))
@@ -481,6 +484,8 @@ static void _sde_enc_phys_wb_detect_cwb(struct sde_encoder_phys *phys_enc,
 		phys_enc->in_clone_mode = true;
 
 	SDE_DEBUG("detect CWB - status:%d\n", phys_enc->in_clone_mode);
+
+	return 0;
 }
 
 static int _sde_enc_phys_wb_validate_cwb(struct sde_encoder_phys *phys_enc,
@@ -575,7 +580,9 @@ static int sde_encoder_phys_wb_atomic_check(
 		return -EINVAL;
 	}
 
-	_sde_enc_phys_wb_detect_cwb(phys_enc, crtc_state);
+	rc = _sde_enc_phys_wb_detect_cwb(phys_enc, crtc_state);
+	if (rc)
+		return rc;
 
 	memset(&wb_roi, 0, sizeof(struct sde_rect));
 
