@@ -861,13 +861,14 @@ static int sde_encoder_virt_atomic_check(
 			if (!phys->ops.mode_fixup(phys, mode, adj_mode))
 				ret = -EINVAL;
 
-		/* Let DRM back off and retry atomic lock contention. */
-		if (ret == -EDEADLK)
+		/* Preserve writeback state lookup failures. */
+		if (phys && phys->intf_mode == INTF_MODE_WB_LINE &&
+				(ret == -EDEADLK || ret == -ENOMEM))
 			return ret;
 		if (ret) {
 			SDE_ERROR_ENC(sde_enc,
 					"mode unsupported, phys idx %d\n", i);
-			return ret;
+			break;
 		}
 	}
 
